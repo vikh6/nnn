@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NNN</title>
+  <style>
+    main { padding: 20px; }
+    form, #results { padding: 24px; }
+    .field { padding-bottom: 20px; }
+    label { padding-bottom: 6px; }
+    input { padding: 10px; }
+    .hint { padding-top: 6px; }
+    button { padding: 12px 16px; }
+    #message { padding-top: 16px; }
+    #results { padding-top: 20px; }
+    table { padding-top: 12px; }
+    th, td { padding: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>BCHS chess club NNN submission</h1>
+
+    <p>web design is my passion</p>
+
+    <form id="submission-form">
+      <div class="field">
+        <label for="name">name</label>
+        <input id="name" name="name" type="text" autocomplete="name" required>
+      </div>
+
+      <div class="field">
+        <label for="chesscom">chess.com username</label>
+        <input id="chesscom" name="chesscom" type="text" autocomplete="off">
+        <span class="hint"> - enter your Chess.com username. to verify ownership, add "NNN" to the location field on your chess.com profile.</span>
+      </div>
+
+      <div class="field">
+        <label for="lichess">Lichess username</label>
+        <input id="lichess" name="lichess" type="text" autocomplete="off">
+        <span class="hint"> - enter your lichess username. to verify ownership, add "NNN" to the real name field of your lichess profile.</span>
+      </div>
+
+      <button id="submit-button" type="submit">verify &amp; submit</button>
+      <p id="message" role="status" aria-live="polite"></p>
+    </form>
+
+    <p>see beautiful screenshot-worthy results below:</p>
+
+    <section id="results" aria-live="polite">
+      <h2>november 2026 results</h2>
+      <p>participant: <span id="participant-name"></span></p>
+      <table>
+        <thead><tr><th>platform</th><th>games played</th><th>hours played</th></tr></thead>
+        <tbody id="results-body"></tbody>
+        <tfoot><tr><td>total</td><td id="total-games"></td><td id="total-hours"></td></tr></tfoot>
+      </table>
+      <p id="omitted"></p>
+      <p id="save-message"></p>
+    </section>
+  </main>
+
+  <script>
+    // Replace these with your Supabase project URL and public anon key.
+    const SUPABASE_URL = "https://bowfhzttowpiwxpimopa.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJvd2ZoenR0b3dwaXd4cGltb3BhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDY2NjQsImV4cCI6MjExMjc4MjY2NH0.sbeuuKwMziulmpgJNbVNVjKee23UsvCATMHbQVdk8Fc";
+
+    const START_MS = Date.parse("2026-11-01T00:00:00-04:00");
+    const END_MS = Date.parse("2026-12-01T00:00:00-05:00");
+    const form = document.getElementById("submission-form");
+    const submitButton = document.getElementById("submit-button");
+    const message = document.getElementById("message");
+    const resultsSection = document.getElementById("results");
+
+    let cachedSubmission = null;
+
+    function setMessage(text, kind = "") {
+      message.textContent = text;
+      message.className = kind;
+    }
+
+    function setSaveMessage(text, kind = "") {
+      const saveMessage = document.getElementById("save-message");
+      saveMessage.textContent = text;
+      saveMessage.className = kind;
+    }
+
+    function invalidateCache() {
+      if (cachedSubmission) {
+        cachedSubmission = null;
+        resultsSection.style.display = "none";
+        submitButton.textContent = "Verify & Submit";
+        setSaveMessage("");
+      }
+    }
+
+    ["name", "chesscom", "lichess"].forEach(id => {
+      document.getElementById(id).addEventListener("input", invalidateCache);
+    });
+
+    async function fetchWithStatus(url, options = {}) {
+      let response;
+      try {
+        response = await fetch(url, options);
+      } catch (_error) {
+        throw new Error("A platform API or your network connection is unavailable. Please try again.");
+      }
+
+      if (response.status === 429) {
+        throw new Error("A platform API rate limit was reached. Please wait a moment and retry.");
+      }
+      if (!response.ok) {
+        const error = new Error(`API request failed with status ${response.status}.`);
+        error.status = response.status;
+        throw error;
+      }
+      return response;
+    }
+
+    function hasMarker(value) {
+      return typeof value === "string" && value.toLowerCase().includes("nnn");
+    }
+
+    async function verifyChessCom(username) {
+      const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}`;
+      let response;
+      try {
+        response = await fetchWithStatus(url);
+      } catch (error) {
+        if (error.status === 404) throw new Error("Chess.com: that username does not exist.");
+        throw new Error(`Chess.com verification failed: ${error.message}`);
+      }
+
+      let profile;
+      try {
+        profile = await response.json();
+      } catch (_error) {
+        throw new Error("Chess.com verification returned malformed profile data.");
+      }
+      if (!hasMarker(profile.location)) {
+        throw new Error("Chess.com: marker NNN was not found in the Location field. Update it and retry. Chess.com profile caching may take up to 12 hours.");
+      }
+    }
+
+    async function verifyLichess(username) {
+      const url = `https://lichess.org/api/user/${encodeURIComponent(username)}`;
+      let response;
+      try {
+        response = await fetchWithStatus(url);
+      } catch (error) {
+        if (error.status === 404) throw new Error("Lichess: that username does not exist.");
+        throw new Error(`Lichess verification failed: ${error.message}`);
+      }
+
+      let profile;
+      try {
+        profile = await response.json();
+      } catch (_error) {
+        throw new Error("Lichess verification returned malformed profile data.");
+      }
+      const realName = profile && profile.profile ? profile.profile.realName : null;
+      if (!hasMarker(realName)) {
+        throw new Error("Lichess: marker NNN was not found in the Real Name field. Update it and retry.");
+      }
+    }
+
+    function safeNumber(value) {
+      return typeof value === "number" && Number.isFinite(value) ? value : null;
+    }
+
+    function parsePgnHeader(pgn, name) {
+      if (typeof pgn !== "string") return null;
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const match = pgn.match(new RegExp(`\\[${escaped}\\s+"([^"\\r\\n]*)"\\]`, "i"));
+      return match ? match[1].trim() : null;
+    }
+
+    function chessStartTimestamp(game) {
+      if (game.time_class === "daily") return null;
+
+      const utcDate = parsePgnHeader(game.pgn, "UTCDate");
+      const utcTime = parsePgnHeader(game.pgn, "UTCTime");
+      if (utcDate && utcTime) {
+        const iso = `${utcDate.replaceAll(".", "-")}T${utcTime}Z`;
+        const ms = Date.parse(iso);
+        if (Number.isFinite(ms)) return ms;
+      }
+
+      const date = parsePgnHeader(game.pgn, "Date");
+      const startTime = parsePgnHeader(game.pgn, "StartTime") || parsePgnHeader(game.pgn, "Time");
+      if (date && startTime) {
+        const iso = `${date.replaceAll(".", "-")}T${startTime}Z`;
+        const ms = Date.parse(iso);
+        if (Number.isFinite(ms)) return ms;
+      }
+
+      if (safeNumber(game.start_time) !== null) {
+        return game.start_time * 1000;
+      }
+      return null;
+    }
+
+    function userAppearsInGame(game, username) {
+      if (!game || typeof game !== "object") return false;
+      const wanted = username.toLowerCase();
+      for (const side of ["white", "black"]) {
+        const player = game[side];
+        if (player && typeof player.username === "string" && player.username.toLowerCase() === wanted) return true;
+      }
+      return false;
+    }
+
+    async function retrieveChessCom(username) {
+      const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games/2026/11`;
+      const response = await fetchWithStatus(url);
+      let data;
+      try {
+        data = await response.json();
+      } catch (_error) {
+        throw new Error("Chess.com game data was malformed.");
+      }
+
+      if (!data || !Array.isArray(data.games)) {
+        throw new Error("Chess.com game data was missing or malformed.");
+      }
+
+      let qualifying = 0;
+      let totalSeconds = 0;
+      let omitted = 0;
+      const seen = new Set();
+
+      for (const game of data.games) {
+        if (!game || typeof game !== "object" || game.time_class === "daily") continue;
+        if (!userAppearsInGame(game, username)) continue;
+
+        const identity = game.uuid || game.url || game.pgn;
+        if (identity && seen.has(identity)) continue;
+        if (identity) seen.add(identity);
+
+        const endSeconds = safeNumber(game.end_time);
+        if (endSeconds === null) {
+          omitted++;
+          continue;
+        }
+        const endMs = endSeconds * 1000;
+        const startMs = chessStartTimestamp(game);
+        if (startMs === null || !Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+          omitted++;
+          continue;
+        }
+
+        const duration = (endMs - startMs) / 1000;
+        if (startMs < START_MS || startMs >= END_MS || duration < 0 || duration === 0) {
+          if (startMs >= START_MS && startMs < END_MS) omitted++;
+          continue;
+        }
+
+        qualifying++;
+        totalSeconds += duration;
+      }
+
+      return { games: qualifying, seconds: totalSeconds, omitted };
+    }
+
+    async function retrieveLichess(username) {
+      const params = new URLSearchParams({
+        since: String(START_MS),
+        until: String(END_MS),
+        finished: "true",
+        ongoing: "false",
+        moves: "false",
+        clocks: "false",
+        evals: "false",
+        opening: "false"
+      });
+      const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params}`;
+      const response = await fetchWithStatus(url, { headers: { Accept: "application/x-ndjson" } });
+
+      let text;
+      try {
+        text = await response.text();
+      } catch (_error) {
+        throw new Error("Lichess game data could not be downloaded.");
+      }
+
+      let qualifying = 0;
+      let totalSeconds = 0;
+      let omitted = 0;
+
+      for (const line of text.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        let game;
+        try {
+          game = JSON.parse(line);
+        } catch (_error) {
+          omitted++;
+          continue;
+        }
+
+        if (!game || typeof game !== "object") {
+          omitted++;
+          continue;
+        }
+        if (game.speed === "correspondence" || game.status === "started" || game.status === "created") continue;
+        if (safeNumber(game.daysPerTurn) !== null && game.daysPerTurn > 0) continue;
+
+        const createdAt = safeNumber(game.createdAt);
+        const lastMoveAt = safeNumber(game.lastMoveAt);
+        if (createdAt === null || lastMoveAt === null) {
+          omitted++;
+          continue;
+        }
+
+        const duration = (lastMoveAt - createdAt) / 1000;
+        if (createdAt < START_MS || createdAt >= END_MS || duration < 0) {
+          continue;
+        }
+
+        qualifying++;
+        totalSeconds += duration;
+      }
+
+      return { games: qualifying, seconds: totalSeconds, omitted };
+    }
+
+    function displayResults(name, chesscom, lichess) {
+      document.getElementById("participant-name").textContent = name;
+      const body = document.getElementById("results-body");
+      body.replaceChildren();
+
+      let totalGames = 0;
+      let totalSeconds = 0;
+      let omitted = 0;
+
+      for (const [label, data] of [["Chess.com", chesscom], ["Lichess", lichess]]) {
+        if (!data) continue;
+        totalGames += data.games;
+        totalSeconds += data.seconds;
+        omitted += data.omitted;
+
+        const row = document.body.ownerDocument.createElement("tr");
+        const platform = document.body.ownerDocument.createElement("td");
+        const games = document.body.ownerDocument.createElement("td");
+        const hours = document.body.ownerDocument.createElement("td");
+        platform.textContent = label;
+        games.textContent = String(data.games);
+        hours.textContent = String(Math.round(data.seconds / 3600));
+        row.append(platform, games, hours);
+        body.append(row);
+      }
+
+      document.getElementById("total-games").textContent = String(totalGames);
+      document.getElementById("total-hours").textContent = String(Math.round(totalSeconds / 3600));
+      document.getElementById("omitted").textContent = omitted
+        ? `${omitted} game${omitted === 1 ? "" : "s"} could not be counted because timestamps were missing or invalid.`
+        : "";
+      resultsSection.style.display = "block";
+
+      return {
+        totalGames,
+        totalSeconds,
+        chesscomGames: chesscom ? chesscom.games : null,
+        lichessGames: lichess ? lichess.games : null,
+        chesscomHours: chesscom ? Number((chesscom.seconds / 3600).toFixed(2)) : null,
+        lichessHours: lichess ? Number((lichess.seconds / 3600).toFixed(2)) : null,
+        totalHours: Number((totalSeconds / 3600).toFixed(2))
+      };
+    }
+
+    async function insertSubmission(submission) {
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        throw new Error("Supabase is not configured. Add the project URL and public anon key in index.html.");
+      }
+
+      let response;
+      try {
+        response = await fetch(`${SUPABASE_URL}/rest/v1/submissions`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify(submission)
+        });
+      } catch (_error) {
+        throw new Error("Could not reach Supabase. Please check your connection and retry.");
+      }
+
+      if (response.status === 429) {
+        throw new Error("The database is receiving too many requests. Please wait and retry.");
+      }
+      if (!response.ok) {
+        let detail = "";
+        try {
+          const body = await response.json();
+          detail = body.message ? ` ${body.message}` : "";
+        } catch (_error) {}
+        throw new Error(`The submission could not be saved (status ${response.status}).${detail}`);
+      }
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      if (cachedSubmission) {
+        submitButton.disabled = true;
+        submitButton.textContent = "Saving...";
+        setSaveMessage("Saving submission...", "");
+        try {
+          await insertSubmission(cachedSubmission.row);
+          setSaveMessage("Submission saved successfully.", "success");
+          submitButton.textContent = "Submitted";
+        } catch (error) {
+          setSaveMessage(error.message + " You can retry submission.", "error");
+          submitButton.textContent = "Retry Submission";
+          submitButton.disabled = false;
+        }
+        return;
+      }
+
+      const name = document.getElementById("name").value.trim();
+      const chesscom = document.getElementById("chesscom").value.trim();
+      const lichess = document.getElementById("lichess").value.trim();
+
+      if (!name) {
+        setMessage("Please enter your name.", "error");
+        document.getElementById("name").focus();
+        return;
+      }
+      if (!chesscom && !lichess) {
+        setMessage("Enter at least one Chess.com or Lichess username.", "error");
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = "Processing...";
+      setMessage("Verifying accounts...", "");
+
+      try {
+        if (chesscom) await verifyChessCom(chesscom);
+        if (lichess) await verifyLichess(lichess);
+
+        setMessage("Accounts verified. Retrieving November 2026 games...", "");
+        const chesscomResult = chesscom ? await retrieveChessCom(chesscom) : null;
+        const lichessResult = lichess ? await retrieveLichess(lichess) : null;
+
+        const result = displayResults(name, chesscomResult, lichessResult);
+        cachedSubmission = {
+          row: {
+            name,
+            chesscom_username: chesscom || null,
+            lichess_username: lichess || null,
+            chesscom_games: result.chesscomGames,
+            lichess_games: result.lichessGames,
+            chesscom_hours: result.chesscomHours,
+            lichess_hours: result.lichessHours,
+            total_games: result.totalGames,
+            total_hours: result.totalHours
+          }
+        };
+
+        setMessage("Calculation complete.", "success");
+        setSaveMessage("Saving submission...", "");
+        submitButton.textContent = "Saving...";
+
+        try {
+          await insertSubmission(cachedSubmission.row);
+          setSaveMessage("Submission saved successfully.", "success");
+          submitButton.textContent = "Submitted";
+          submitButton.disabled = true;
+        } catch (error) {
+          setSaveMessage(error.message + " You can retry submission.", "error");
+          submitButton.textContent = "Retry Submission";
+          submitButton.disabled = false;
+        }
+      } catch (error) {
+        setMessage(error.message || "An unexpected error occurred. Please retry.", "error");
+        submitButton.textContent = "Verify & Submit";
+        submitButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
