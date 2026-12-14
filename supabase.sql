@@ -12,6 +12,8 @@ create table if not exists public.submissions (
   submitted_at timestamptz not null default now()
 );
 
+grant usage on schema public to anon;
+
 alter table public.submissions enable row level security;
 
 drop policy if exists "Allow anonymous submissions" on public.submissions;

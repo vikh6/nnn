@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NNN</title>
+  <title>nnn</title>
   <style>
     main { padding: 20px; }
     form, #results { padding: 24px; }
@@ -20,7 +20,7 @@
 </head>
 <body>
   <main>
-    <h1>BCHS chess club NNN submission</h1>
+    <h1>bchs chess club nnn submission</h1>
 
     <p>web design is my passion</p>
 
@@ -33,13 +33,13 @@
       <div class="field">
         <label for="chesscom">chess.com username</label>
         <input id="chesscom" name="chesscom" type="text" autocomplete="off">
-        <span class="hint"> - enter your Chess.com username. to verify ownership, add "NNN" to the location field on your chess.com profile.</span>
+        <span class="hint"> - enter your chess.com username. to verify ownership, add "nnn" to the location field on your chess.com profile.</span>
       </div>
 
       <div class="field">
-        <label for="lichess">Lichess username</label>
+        <label for="lichess">lichess username</label>
         <input id="lichess" name="lichess" type="text" autocomplete="off">
-        <span class="hint"> - enter your lichess username. to verify ownership, add "NNN" to the real name field of your lichess profile.</span>
+        <span class="hint"> - enter your lichess username. to verify ownership, add "nnn" to the real name field of your lichess profile.</span>
       </div>
 
       <button id="submit-button" type="submit">verify &amp; submit</button>
@@ -76,13 +76,13 @@
     let cachedSubmission = null;
 
     function setMessage(text, kind = "") {
-      message.textContent = text;
+      message.textContent = text.toLowerCase();
       message.className = kind;
     }
 
     function setSaveMessage(text, kind = "") {
       const saveMessage = document.getElementById("save-message");
-      saveMessage.textContent = text;
+      saveMessage.textContent = text.toLowerCase();
       saveMessage.className = kind;
     }
 
@@ -90,13 +90,20 @@
       if (cachedSubmission) {
         cachedSubmission = null;
         resultsSection.style.display = "none";
-        submitButton.textContent = "Verify & Submit";
+        submitButton.textContent = "verify & submit";
         setSaveMessage("");
       }
     }
 
     ["name", "chesscom", "lichess"].forEach(id => {
-      document.getElementById(id).addEventListener("input", invalidateCache);
+      const input = document.getElementById(id);
+      input.addEventListener("input", () => {
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        input.value = input.value.toLowerCase();
+        input.setSelectionRange(start, end);
+        invalidateCache();
+      });
     });
 
     async function fetchWithStatus(url, options = {}) {
@@ -104,14 +111,14 @@
       try {
         response = await fetch(url, options);
       } catch (_error) {
-        throw new Error("A platform API or your network connection is unavailable. Please try again.");
+        throw new Error("a platform api or your network connection is unavailable. please try again.");
       }
 
       if (response.status === 429) {
-        throw new Error("A platform API rate limit was reached. Please wait a moment and retry.");
+        throw new Error("a platform api rate limit was reached. please wait a moment and retry.");
       }
       if (!response.ok) {
-        const error = new Error(`API request failed with status ${response.status}.`);
+        const error = new Error(`api request failed with status ${response.status}.`);
         error.status = response.status;
         throw error;
       }
@@ -128,18 +135,18 @@
       try {
         response = await fetchWithStatus(url);
       } catch (error) {
-        if (error.status === 404) throw new Error("Chess.com: that username does not exist.");
-        throw new Error(`Chess.com verification failed: ${error.message}`);
+        if (error.status === 404) throw new Error("chess.com: that username does not exist.");
+        throw new Error(`chess.com verification failed: ${error.message}`);
       }
 
       let profile;
       try {
         profile = await response.json();
       } catch (_error) {
-        throw new Error("Chess.com verification returned malformed profile data.");
+        throw new Error("chess.com verification returned malformed profile data.");
       }
       if (!hasMarker(profile.location)) {
-        throw new Error("Chess.com: marker NNN was not found in the Location field. Update it and retry. Chess.com profile caching may take up to 12 hours.");
+        throw new Error("chess.com: marker nnn was not found in the location field. update it and retry. chess.com profile caching may take up to 12 hours.");
       }
     }
 
@@ -149,19 +156,19 @@
       try {
         response = await fetchWithStatus(url);
       } catch (error) {
-        if (error.status === 404) throw new Error("Lichess: that username does not exist.");
-        throw new Error(`Lichess verification failed: ${error.message}`);
+        if (error.status === 404) throw new Error("lichess: that username does not exist.");
+        throw new Error(`lichess verification failed: ${error.message}`);
       }
 
       let profile;
       try {
         profile = await response.json();
       } catch (_error) {
-        throw new Error("Lichess verification returned malformed profile data.");
+        throw new Error("lichess verification returned malformed profile data.");
       }
       const realName = profile && profile.profile ? profile.profile.realName : null;
       if (!hasMarker(realName)) {
-        throw new Error("Lichess: marker NNN was not found in the Real Name field. Update it and retry.");
+        throw new Error("lichess: marker nnn was not found in the real name field. update it and retry.");
       }
     }
 
@@ -218,11 +225,11 @@
       try {
         data = await response.json();
       } catch (_error) {
-        throw new Error("Chess.com game data was malformed.");
+        throw new Error("chess.com game data was malformed.");
       }
 
       if (!data || !Array.isArray(data.games)) {
-        throw new Error("Chess.com game data was missing or malformed.");
+        throw new Error("chess.com game data was missing or malformed.");
       }
 
       let qualifying = 0;
@@ -281,7 +288,7 @@
       try {
         text = await response.text();
       } catch (_error) {
-        throw new Error("Lichess game data could not be downloaded.");
+        throw new Error("lichess game data could not be downloaded.");
       }
 
       let qualifying = 0;
@@ -325,7 +332,7 @@
     }
 
     function displayResults(name, chesscom, lichess) {
-      document.getElementById("participant-name").textContent = name;
+      document.getElementById("participant-name").textContent = name.toLowerCase();
       const body = document.getElementById("results-body");
       body.replaceChildren();
 
@@ -333,7 +340,7 @@
       let totalSeconds = 0;
       let omitted = 0;
 
-      for (const [label, data] of [["Chess.com", chesscom], ["Lichess", lichess]]) {
+      for (const [label, data] of [["chess.com", chesscom], ["lichess", lichess]]) {
         if (!data) continue;
         totalGames += data.games;
         totalSeconds += data.seconds;
@@ -370,7 +377,7 @@
 
     async function insertSubmission(submission) {
       if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-        throw new Error("Supabase is not configured. Add the project URL and public anon key in index.html.");
+        throw new Error("supabase is not configured. add the project url and public anon key in index.html.");
       }
 
       let response;
@@ -386,11 +393,11 @@
           body: JSON.stringify(submission)
         });
       } catch (_error) {
-        throw new Error("Could not reach Supabase. Please check your connection and retry.");
+        throw new Error("could not reach supabase. please check your connection and retry.");
       }
 
       if (response.status === 429) {
-        throw new Error("The database is receiving too many requests. Please wait and retry.");
+        throw new Error("the database is receiving too many requests. please wait and retry.");
       }
       if (!response.ok) {
         let detail = "";
@@ -399,11 +406,15 @@
           detail = body.message ? ` ${body.message}` : "";
         } catch (_error) {}
 
-        if (response.status === 404 || detail.includes("submissions") && detail.includes("schema cache")) {
-          throw new Error("The submissions table was not found in this Supabase project. Run supabase.sql in that project's SQL Editor, then wait a moment and retry.");
+        if (response.status === 401 || detail.toLowerCase().includes("invalid api key") || detail.toLowerCase().includes("api key")) {
+          throw new Error("supabase rejected the api key. copy the current publishable/anon key from project settings > api keys and replace supabase_anon_key in index.html.");
         }
 
-        throw new Error(`The submission could not be saved (status ${response.status}).${detail}`);
+        if (response.status === 404 || detail.toLowerCase().includes("submissions") && detail.toLowerCase().includes("schema cache")) {
+          throw new Error("the submissions table was not found in this supabase project. run supabase.sql in that project's sql editor, then wait a moment and retry.");
+        }
+
+        throw new Error(`the submission could not be saved (status ${response.status}).${detail}`);
       }
     }
 
@@ -412,43 +423,43 @@
 
       if (cachedSubmission) {
         submitButton.disabled = true;
-        submitButton.textContent = "Saving...";
-        setSaveMessage("Saving submission...", "");
+        submitButton.textContent = "saving...";
+        setSaveMessage("saving submission...", "");
         try {
           await insertSubmission(cachedSubmission.row);
-          setSaveMessage("Submission saved successfully.", "success");
-          submitButton.textContent = "Submitted";
+          setSaveMessage("submission saved successfully.", "success");
+          submitButton.textContent = "submitted";
         } catch (error) {
-          setSaveMessage(error.message + " You can retry submission.", "error");
-          submitButton.textContent = "Retry Submission";
+          setSaveMessage(error.message + " you can retry submission.", "error");
+          submitButton.textContent = "retry submission";
           submitButton.disabled = false;
         }
         return;
       }
 
-      const name = document.getElementById("name").value.trim();
-      const chesscom = document.getElementById("chesscom").value.trim();
-      const lichess = document.getElementById("lichess").value.trim();
+      const name = document.getElementById("name").value.trim().toLowerCase();
+      const chesscom = document.getElementById("chesscom").value.trim().toLowerCase();
+      const lichess = document.getElementById("lichess").value.trim().toLowerCase();
 
       if (!name) {
-        setMessage("Please enter your name.", "error");
+        setMessage("please enter your name.", "error");
         document.getElementById("name").focus();
         return;
       }
       if (!chesscom && !lichess) {
-        setMessage("Enter at least one Chess.com or Lichess username.", "error");
+        setMessage("enter at least one chess.com or lichess username.", "error");
         return;
       }
 
       submitButton.disabled = true;
-      submitButton.textContent = "Processing...";
-      setMessage("Verifying accounts...", "");
+      submitButton.textContent = "processing...";
+      setMessage("verifying accounts...", "");
 
       try {
         if (chesscom) await verifyChessCom(chesscom);
         if (lichess) await verifyLichess(lichess);
 
-        setMessage("Accounts verified. Retrieving November 2026 games...", "");
+        setMessage("accounts verified. retrieving november 2026 games...", "");
         const chesscomResult = chesscom ? await retrieveChessCom(chesscom) : null;
         const lichessResult = lichess ? await retrieveLichess(lichess) : null;
 
@@ -467,23 +478,23 @@
           }
         };
 
-        setMessage("Calculation complete.", "success");
-        setSaveMessage("Saving submission...", "");
-        submitButton.textContent = "Saving...";
+        setMessage("calculation complete.", "success");
+        setSaveMessage("saving submission...", "");
+        submitButton.textContent = "saving...";
 
         try {
           await insertSubmission(cachedSubmission.row);
-          setSaveMessage("Submission saved successfully.", "success");
-          submitButton.textContent = "Submitted";
+          setSaveMessage("submission saved successfully.", "success");
+          submitButton.textContent = "submitted";
           submitButton.disabled = true;
         } catch (error) {
-          setSaveMessage(error.message + " You can retry submission.", "error");
-          submitButton.textContent = "Retry Submission";
+          setSaveMessage(error.message + " you can retry submission.", "error");
+          submitButton.textContent = "retry submission";
           submitButton.disabled = false;
         }
       } catch (error) {
-        setMessage(error.message || "An unexpected error occurred. Please retry.", "error");
-        submitButton.textContent = "Verify & Submit";
+        setMessage(error.message || "an unexpected error occurred. please retry.", "error");
+        submitButton.textContent = "verify & submit";
         submitButton.disabled = false;
       }
     });
