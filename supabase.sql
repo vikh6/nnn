@@ -22,3 +22,5 @@ create policy "Allow anonymous submissions"
   with check (true);
 
 grant insert on table public.submissions to anon;
+
+notify pgrst, 'reload schema';

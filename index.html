@@ -398,6 +398,11 @@
           const body = await response.json();
           detail = body.message ? ` ${body.message}` : "";
         } catch (_error) {}
+
+        if (response.status === 404 || detail.includes("submissions") && detail.includes("schema cache")) {
+          throw new Error("The submissions table was not found in this Supabase project. Run supabase.sql in that project's SQL Editor, then wait a moment and retry.");
+        }
+
         throw new Error(`The submission could not be saved (status ${response.status}).${detail}`);
       }
     }
